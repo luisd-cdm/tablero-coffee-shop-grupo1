@@ -308,7 +308,8 @@ def render_tab_monetizacion(
     df_dec = leer_tabla_avance3("deciles_riesgo").sort_values("decil_riesgo")
     df_ciu = leer_tabla_avance3("riesgo_ciudad").sort_values("revenue_at_risk_mensual_usd", ascending=False)
 
-    col_d, col_c = st.columns(2)
+    # Deciles y ciudad a lo ancho completo para que las etiquetas en USD no se encimen
+    col_d, col_c = st.container(), st.container()
     with col_d:
         fig_dec = go.Figure()
         fig_dec.add_trace(
@@ -516,18 +517,16 @@ def calcular_psi(ref_probs: np.ndarray, cur_probs: np.ndarray, n_bins: int = 10)
 def render_tab_predicciones_ciegas() -> None:
     """Monitorea la prueba ciega de la defensa frente a la distribución de referencia."""
     df_ref = leer_coleccion_bloques("puntajes", "clientes")
-    df_ciegas = leer_coleccion_bloques("predicciones_ciegas", "clientes")
-
-    if df_ciegas.empty:
-        # También verificar si los documentos en predicciones_ciegas son registros directos
-        db = obtener_cliente_firestore()
-        docs_dir = [
-            snap.to_dict() or {}
-            for snap in db.collection("predicciones_ciegas").stream()
-            if snap.id != "_init"
-        ]
-        if docs_dir:
-            df_ciegas = pd.DataFrame(docs_dir)
+    # Lectura sin caché: la prueba ciega se carga en vivo durante la defensa
+    if st.button("Actualizar predicciones ciegas"):
+        st.rerun()
+    db = obtener_cliente_firestore()
+    registros_ciegos: list[dict[str, Any]] = []
+    for snap in db.collection("predicciones_ciegas").stream():
+        if snap.id == "_init":
+            continue
+        registros_ciegos.extend((snap.to_dict() or {}).get("clientes", []))
+    df_ciegas = pd.DataFrame(registros_ciegos)
 
     if df_ciegas.empty:
         st.info("Vista pendiente, se activa en la prueba ciega de la defensa.")
