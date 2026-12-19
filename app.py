@@ -10,7 +10,7 @@ from firebase_admin import credentials, firestore
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-from sklearn.metrics import recall_score, roc_auc_score
+from sklearn.metrics import precision_score, recall_score, roc_auc_score
 import streamlit as st
 
 
@@ -579,10 +579,17 @@ def render_tab_predicciones_ciegas() -> None:
     if col_real is not None and not df_ciegas[col_real].isna().all():
         y_true = df_ciegas[col_real].astype(int).to_numpy()
         auc_c = roc_auc_score(y_true, probs_ciegas)
-        rec_c = recall_score(y_true, (probs_ciegas >= 0.50).astype(int)) * 100.0
-        m1, m2 = st.columns(2)
+        # La clase oficial sale de modelo_clasificacion (umbral 0.50), igual que en el Avance 2
+        if "clase_predicha" in df_ciegas.columns:
+            y_pred = df_ciegas["clase_predicha"].astype(int).to_numpy()
+        else:
+            y_pred = (probs_ciegas >= 0.50).astype(int)
+        rec_c = recall_score(y_true, y_pred) * 100.0
+        prec_c = precision_score(y_true, y_pred, zero_division=0) * 100.0
+        m1, m2, m3 = st.columns(3)
         m1.metric("AUC-ROC en prueba ciega", f"{auc_c:.4f}")
         m2.metric("Recall (umbral 0.50)", f"{rec_c:.2f} %")
+        m3.metric("Precisión (umbral 0.50)", f"{prec_c:.2f} %")
 
 
 # =============================================================================
